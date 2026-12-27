@@ -40,7 +40,7 @@ class SightingsImportHelper(SightingsDataExchangeHelperBase):
             number = int(row[3]) if row[3].strip() else None
             gender = [key for key, value in Gender.gender_map().items() if value == row[4].strip().title()][0]
             with_young = 1 if row[5].strip().title() == "Yes" else 0
-            notes = row[14] if row[15] else None
+            notes = row[15] or None
             _ = create_sighting(location_id, species_id, date, number, gender, with_young, notes, self._user)
 
     def _read_csv_rows(self):

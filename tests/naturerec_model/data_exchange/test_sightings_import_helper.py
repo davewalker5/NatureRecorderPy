@@ -11,7 +11,7 @@ from naturerec_model.logic import list_job_status
 
 class TestSightingsImportHelper(unittest.TestCase):
     IMPORT_FILE_HEADER_ROW = "Species,Scientific Name,Category,Number,Gender,WithYoung,Date,Location,Address,City,County,Postcode," \
-                             "Country,Latitude,Longitude\n"
+                             "Country,Latitude,Longitude,Notes\n"
 
     def setUp(self) -> None:
         create_database()
@@ -28,7 +28,7 @@ class TestSightingsImportHelper(unittest.TestCase):
         with open(filename, mode="wt", encoding="UTF-8") as f:
             f.writelines(rows)
 
-    def _perform_valid_import(self):
+    def _perform_valid_import(self, notes=""):
         """
         Helper to run an import and confirm that it has completed successfully
         """
@@ -36,10 +36,9 @@ class TestSightingsImportHelper(unittest.TestCase):
         # Create the test file
         filename = os.path.join(get_data_path(), "valid_sightings_import.csv")
         TestSightingsImportHelper._create_test_file(filename, [
-            "Species,Scientific Name,Category,Number,Gender,WithYoung,Date,Location,Address,City,County,Postcode,Country,"
-            "Latitude,Longitude,Notes\n",
+            TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880,\n"
+            f'51.6708,-1.2880,"{notes}"\n'
         ])
 
         # Import the sightings
@@ -73,6 +72,7 @@ class TestSightingsImportHelper(unittest.TestCase):
         self.assertEqual(1, sightings[0].number)
         self.assertEqual(Gender.UNKNOWN, sightings[0].gender)
         self.assertEqual(0, sightings[0].withYoung)
+        self.assertEqual(notes or None, sightings[0].notes)
         self.assertEqual("2021-02-01 00:00:00", sightings[0].date)
 
         # Confirm the job status record was created
@@ -109,6 +109,9 @@ class TestSightingsImportHelper(unittest.TestCase):
     def test_can_import_sightings(self):
         self._perform_valid_import()
 
+    def test_can_import_sighting_with_notes(self):
+        self._perform_valid_import("Feeding, then flew east")
+
     def test_can_import_sighting_for_existing_category(self):
         _ = create_category("Birds", True, self._user)
         self._perform_valid_import()
@@ -127,86 +130,86 @@ class TestSightingsImportHelper(unittest.TestCase):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n",
+            "51.6708,-1.2880,\n",
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_blank_species(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             ",Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_blank_category(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_number(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,Not A Number,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,"
-            "United Kingdom,51.6708,-1.2880\n"
+            "United Kingdom,51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_gender(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Not A Valid Gender,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,"
-            "United Kingdom,51.6708,-1.2880\n"
+            "United Kingdom,51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_with_young(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,Not A Valid With Young Value,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,"
-            "OX14,United Kingdom,51.6708,-1.2880\n"
+            "OX14,United Kingdom,51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_date(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,Not A Date,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_blank_location(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_blank_county(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,,OX14,United Kingdom,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_blank_country(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,,"
-            "51.6708,-1.2880\n"
+            "51.6708,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_latitude(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "Not A Decimal,-1.2880\n"
+            "Not A Decimal,-1.2880,\n"
         ])
 
     def test_cannot_import_sighting_with_invalid_longitude(self):
         self._perform_invalid_import([
             TestSightingsImportHelper.IMPORT_FILE_HEADER_ROW,
             "Robin,Erithacus rubecula,Birds,1,Unknown,No,01/02/2021,Abingdon,An Address,Abingdon,Oxfordshire,OX14,United Kingdom,"
-            "51.6708,Not A Decimal\n"
+            "51.6708,Not A Decimal,\n"
         ])
 
     def test_cannot_import_file_with_malformed_row(self):
